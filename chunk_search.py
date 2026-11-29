@@ -1,4 +1,5 @@
 import os
+import json
 import numpy as np
 from openai import OpenAI
 from dotenv import load_dotenv
@@ -12,7 +13,7 @@ client = OpenAI(
 
 EMBED_MODEL = os.getenv("EMBED_MODEL")
 KB_FOLDER = os.getenv("KB_FOLDER")
-
+VECTOR_STORE_FILE=os.getenv("VECTOR_STORE_FILE")
 
 # Get embedding of text
 def get_embedding(text):
@@ -153,15 +154,27 @@ def test(user_query, chunks, top_k=3):
         print(r["text"][:200])
         print("-" * 50)
 
+def save_vector_store(chunks):
+    with open(VECTOR_STORE_FILE,"w",encoding="utf-8") as f:
+        json.dump(chunks,f,indent=4)
+
+def load_vector_store():
+    with open(VECTOR_STORE_FILE,"w",encoding="utf-8") as f:
+        return json.load(f)
+
 
 # ------------------------------
 # Main
 # ------------------------------
-
-chunks = create_chunks()
-
-chunks = add_embeddings(chunks)
-
+chunks=[]
+if os.path.exists(VECTOR_STORE_FILE):
+    chunks=load_vector_store()
+    print(f"Loaded {len(chunks)} chunks from the vector store file {VECTOR_STORE_FILE}" )
+else:
+    chunks = create_chunks()
+    chunks = add_embeddings(chunks)
+    save_vector_store(chunks)
+    print(f"Created and embedded {len(chunks)} chunks and saved to the vector store file")
 print(f"We have embedded {len(chunks)} chunks from our KB")
 
 user_query = "what are the benefits of Maternity Leave?"

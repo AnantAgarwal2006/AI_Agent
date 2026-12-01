@@ -1,4 +1,3 @@
-import json
 from types import SimpleNamespace
 from Utilities.utilities import log
 from openai import OpenAI
@@ -21,75 +20,84 @@ MAX_STEPS = 5
 messages.append({
     "role": "system",
     "content": (
-        "answer general questions(programming,science,advice) from your own knowledge."
-        "use a tool ONLY when the user asks for the current time, weather, city etc."
-        "keep answers under 100 words only."
-    )
+        "You are a helpful, humble assistant for Zorvex Technologies employees. "
+        "Answer general questions (programming, science, advice) from your own knowledge. "
+        "Use get_current_time, get_city_weather and get_user_city only for the current time, the weather, or the user's city. "
+        "For ANY question about Zorvex policies, benefits, leave, medical cover, HR, hiring, tech processes, incident reports or travel expenses, "
+        "you MUST first call search_knowledge_base. "
+        "Answer company questions ONLY from the text that search_knowledge_base returns. Do not use outside knowledge for company facts. "
+        "After the answer, cite the source like (leave_policy.txt #3). "
+        "If the returned text does not contain the answer, say exactly: I could not find this in the knowledge base. "
+        "Keep answers under 100 words."
+    ),
 })
+
+
+def handle_content(delta, state):
+    # print and collect the text part of the streamed chunk
+    if not delta.content:
+        return
+
+    if not state["label_printed"]:
+        print("Assistant: ", end="", flush=True)
+        state["label_printed"] = True
+
+    print(delta.content, end="", flush=True)
+    state["full_response"] += delta.content
+
+
+def handle_tool_calls(delta, calls):
+    # collect the tool call pieces that arrive across multiple chunks
+    for tc in (delta.tool_calls or []):
+        obj = calls.setdefault(
+            tc.index,
+            SimpleNamespace(
+                id=None,
+                function=SimpleNamespace(name="", arguments=""),
+            ),
+        )
+
+        if tc.id:
+            obj.id = tc.id
+
+        if tc.function and tc.function.name:
+            obj.function.name = tc.function.name
+
+        if tc.function and tc.function.arguments:
+            obj.function.arguments += tc.function.arguments
 
 
 def stream_chat(history):
     stream = client.chat.completions.create(
         model=os.getenv("MODEL"),
         messages=history,
+        tools=TOOLS,
         stream=True,
     )
 
-    full_response = ""
+    state = {"full_response": "", "label_printed": False}
     calls = {}
-    label_printed = False
-# streaming started
+
+    # streaming started
     try:
         for chunk in stream:
-                if not chunk.choices:
-                    continue
-        
-                delta = chunk.choices[0].delta
-        
-                # do we have content from the llm
-                # content streaming
-                if delta.content:
-                    if not label_printed:
-                        print("Assistant", end="", flush=True)
-                        label_printed = True
-        
-                    print(delta.content, end="", flush=True)
-                    full_response += delta.content
-        
-                # tool calls
-                for tc in (delta.tool_calls or []):
-                    obj = calls.setdefault(
-                        tc.index,
-                        SimpleNamespace(
-                            id=None,
-                            function=SimpleNamespace(
-                                name="",
-                                arguments=""
-                            ),
-                        ),
-                    )
-        
-                    if tc.id:
-                        obj.id = tc.id
-        
-                    if tc.function and tc.function.name:
-                        obj.function.name = tc.function.name
-        
-                    if tc.function and tc.function.arguments:
-                        obj.function.arguments += tc.function.arguments
+            if not chunk.choices:
+                continue
+
+            delta = chunk.choices[0].delta
+            handle_content(delta, state)
+            handle_tool_calls(delta, calls)
+
     except KeyboardInterrupt:
         print("\nStopped by you")
-        calls={}
-    if label_printed:
+        calls = {}
+
+    if state["label_printed"]:
         print()  # move to the next line after the assistant response
 
-    calls_list = []
+    calls_list = [calls[key] for key in sorted(calls)]
 
-    for key in sorted(calls):
-        calls_list.append(calls[key])
-        # run_tool(calls[key])
-
-    return full_response, calls_list
+    return state["full_response"], calls_list
 
 
 def build_tool_call_payload(tool_calls):
@@ -112,7 +120,11 @@ def build_tool_call_payload(tool_calls):
 
 
 while True:
-    user_input = input("\nUser:")
+    try:
+        user_input = input("\nUser:")
+    except (KeyboardInterrupt, EOFError):
+        print("\nBye!")
+        break
 
     if user_input.lower() in ["exit", "quit", "bye", "goodbye"]:
         break
@@ -129,6 +141,11 @@ while True:
         full_response, tool_calls = stream_chat(messages)
 
         if not tool_calls:
+            # final answer: save it in history so the model remembers it
+            messages.append({
+                "role": "assistant",
+                "content": full_response
+            })
             break
 
         log(f"Step {step + 1}: model requested {len(tool_calls)}")
@@ -140,9 +157,6 @@ while True:
         })
 
         for tool_call in tool_calls:
-            func_name = tool_call.function.name
-            func_args = {}
-
             result = run_tool(tool_call)
 
             messages.append({
@@ -152,7 +166,7 @@ while True:
             })
 
     else:
-        # in python else after a for loop only if the loop finishes normally,
+        # in python else after a for loop runs only if the loop finishes normally,
         # means it was not ended by a break
         # we ran out of steps and the model cannot give the final answer
         fallback = "sorry, I could not finish this within the step limit"
@@ -162,5 +176,4 @@ while True:
             "content": fallback
         })
 
-        print("Assistant " + fallback)
-        continue
+        print("Assistant: " + fallback)

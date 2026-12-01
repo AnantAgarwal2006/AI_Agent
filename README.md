@@ -1,144 +1,322 @@
-# 🤖 AI Agent with Tool Calling
+# 🤖 AI Agent with Tool Calling & RAG
 
-An AI-powered command-line assistant built with **Python** and the **OpenAI API**. The agent can understand user queries, decide when external tools are needed, execute them, and generate intelligent responses using tool calling.
+An AI-powered command-line assistant built with **Python** and **OpenAI-compatible APIs**.
 
-## ✨ Features
+The agent can understand user queries, decide when external tools are required, execute functions, search a custom knowledge base using **Retrieval Augmented Generation (RAG)**, and generate context-aware responses.
 
-- 🧠 Conversational AI using OpenAI Chat Completions
-- 🔧 Function Calling (Tool Calling)
-- ⏰ Get current date and time
-- 🌤️ Fetch live weather for any city
-- 💬 Multi-turn conversation support
-- 🔑 Environment variable configuration using `.env`
-- 🏗️ Modular project structure
+This project demonstrates the core components of modern AI Agents:
+- LLM integration
+- Function Calling
+- Chained Tool Execution
+- Streaming Responses
+- Embedding-based Retrieval
+- Knowledge Base Search
 
 ---
 
-## 🛠️ Tech Stack
+# ✨ Features
+
+## 🧠 LLM Powered Assistant
+
+- Conversational AI using OpenAI-compatible Chat Completion APIs
+- Multi-turn conversation support
+- Custom system instructions
+- Context-aware responses
+
+---
+
+## 🔧 Tool Calling
+
+The AI agent can automatically decide when to use external tools.
+
+Implemented tools:
+
+- ⏰ Get current date and time
+- 🌤️ Fetch live weather information
+- 📍 Get user city
+- 📚 Search knowledge base
+
+---
+
+## 🔄 Chained Tool Calling
+
+The agent supports multi-step tool execution.
+
+Workflow:
+
+```
+User Query
+     |
+     ▼
+LLM decides tool usage
+     |
+     ▼
+Execute Tool
+     |
+     ▼
+Return Tool Result
+     |
+     ▼
+Generate Final Response
+```
+
+Features:
+
+- Multiple tool calls
+- Tool result handling
+- Step limit safety mechanism
+
+---
+
+## ⚡ Streaming Responses
+
+The assistant provides ChatGPT-like streaming responses.
+
+Features:
+
+- Token-by-token response generation
+- Real-time output display
+- Keyboard interruption handling
+
+---
+
+# 📚 Retrieval Augmented Generation (RAG)
+
+The agent can answer questions using information from a custom knowledge base.
+
+Implemented RAG pipeline:
+
+```
+Documents
+     |
+     ▼
+Document Chunking
+     |
+     ▼
+Embedding Generation
+     |
+     ▼
+Vector Storage
+     |
+     ▼
+Similarity Search
+     |
+     ▼
+Relevant Context Retrieval
+     |
+     ▼
+LLM Response
+```
+
+### RAG Features
+
+- Load text documents
+- Split documents into chunks
+- Generate embeddings
+- Store vectors locally
+- Search using cosine similarity
+- Retrieve relevant information
+- Generate answers based on retrieved context
+
+---
+
+# 🛠️ Tech Stack
 
 - Python 3.x
 - OpenAI Python SDK
+- OpenAI-compatible APIs
+- NumPy
 - Requests
 - python-dotenv
+- Embeddings
+- Cosine Similarity
 - wttr.in Weather API
 
 ---
 
-## 📂 Project Structure
+# 📂 Project Structure
 
 ```
 AI_Agent/
-│── simple_ai_assistant.py     # Main application
-│── tools.py                   # Tool definitions & implementations
-│── .gitignore
-│── README.md
-│── requirements.txt
-│── .env                       # Not tracked
+│
+├── simple_ai_assistant.py     # Main AI agent loop
+│
+├── tools.py                   # Tool definitions and execution
+│
+├── rag.py                     # RAG pipeline and retrieval
+│
+├── Knowledge_Base/            # Knowledge base documents
+│
+├── vector_store.json          # Stored embeddings
+│
+├── Utilities/
+│   └── utilities.py           # Logging utilities
+│
+├── requirements.txt
+├── README.md
+└── .env                       # Environment variables
 ```
 
 ---
 
-## ⚙️ How It Works
+# ⚙️ How It Works
 
-1. User enters a prompt.
-2. The prompt is sent to the LLM.
-3. The LLM determines whether a tool is required.
-4. If needed, it returns a tool call.
-5. Python executes the corresponding function.
-6. The tool result is sent back to the LLM.
-7. The LLM generates the final response.
+### 1. User Input
 
----
+The user enters a question.
 
-## 🔄 Workflow
+Example:
 
-```text
-          User
-            │
-            ▼
-     Python Application
-            │
-            ▼
-      OpenAI Chat Model
-            │
-      Tool Required?
-        ┌────┴────┐
-        │         │
-       No        Yes
-        │         │
-        ▼         ▼
-   Final Reply   Execute Tool
-                    │
-                    ▼
-              Return Result
-                    │
-                    ▼
-          Final AI Response
+```
+User:
+What is the leave policy?
 ```
 
 ---
 
-## 🔧 Available Tools
+### 2. LLM Decision
 
-### 🕒 Current Time
+The model decides whether to:
+
+- Answer directly
+- Call an external tool
+- Search the knowledge base
+
+---
+
+### 3. Tool Execution
+
+If a tool is required:
+
+```
+LLM
+ |
+Tool Call
+ |
+Python Function
+ |
+Tool Result
+ |
+LLM
+ |
+Final Answer
+```
+
+---
+
+### 4. Knowledge Retrieval
+
+For document-related queries:
+
+```
+Question
+    |
+Embedding Generation
+    |
+Vector Similarity Search
+    |
+Relevant Chunks
+    |
+LLM Context
+    |
+Final Response
+```
+
+---
+
+# 🔧 Available Tools
+
+## 🕒 Current Time
 
 Returns the current system date and time.
 
 Example:
 
 ```
-User: What time is it?
+User:
+What time is it?
 ```
 
 ---
 
-### 🌤️ Weather
+## 🌤️ Weather
 
-Returns the live weather of a given city using the free wttr.in API.
+Fetches live weather information using the wttr.in API.
 
 Example:
 
 ```
-User: What's the weather in Jaipur?
+User:
+What is the weather in Jaipur?
 ```
 
 ---
 
-## 🚀 Installation
+## 📍 User City
 
-Clone the repository
+Returns the default user city when required.
+
+---
+
+## 📚 Knowledge Base Search
+
+Searches company documents using embedding similarity.
+
+Used for:
+
+- HR policies
+- Leave policies
+- Medical benefits
+- Hiring information
+- Travel expenses
+- Company documents
+
+Example:
+
+```
+User:
+What is the leave policy?
+```
+
+The agent retrieves relevant document chunks and answers using the retrieved information.
+
+---
+
+# 🚀 Installation
+
+Clone the repository:
 
 ```bash
 git clone https://github.com/AnantAgarwal2006/AI_Agent.git
 ```
 
-Move into the project
+Move into the project:
 
 ```bash
 cd AI_Agent
 ```
 
-Create a virtual environment
+Create virtual environment:
 
 ```bash
 python -m venv .venv
 ```
 
-Activate it
+Activate environment:
 
-Windows
+Windows:
 
 ```bash
 .venv\Scripts\activate
 ```
 
-Linux / macOS
+Linux/macOS:
 
 ```bash
 source .venv/bin/activate
 ```
 
-Install dependencies
+Install dependencies:
 
 ```bash
 pip install -r requirements.txt
@@ -146,27 +324,23 @@ pip install -r requirements.txt
 
 ---
 
-## 🔑 Environment Variables
+# 🔑 Environment Variables
 
-Create a `.env` file in the project root.
+Create a `.env` file:
 
 ```env
 BASE_URL=your_openai_base_url
 API_KEY=your_api_key
 MODEL=your_model_name
-```
 
-Example:
-
-```env
-BASE_URL=https://api.openai.com/v1
-API_KEY=sk-xxxxxxxxxxxxxxxx
-MODEL=gpt-4.1-mini
+EMBED_MODEL=your_embedding_model
+KB_FOLDER=path_to_knowledge_base
+VECTOR_STORE_FILE=vector_store.json
 ```
 
 ---
 
-## ▶️ Run the Project
+# ▶️ Run the Project
 
 ```bash
 python simple_ai_assistant.py
@@ -174,19 +348,13 @@ python simple_ai_assistant.py
 
 ---
 
-## 💬 Example Conversation
+# 💬 Example Conversation
+
+### Weather Query
 
 ```
-User: What time is it?
-
-Assistant:
-The current time is 2026-11-20 13:45:12
-```
-
----
-
-```
-User: What's the weather in Delhi?
+User:
+What's the weather in Delhi?
 
 Assistant:
 Delhi: 🌤️ +29°C
@@ -194,55 +362,72 @@ Delhi: 🌤️ +29°C
 
 ---
 
-## 📦 Dependencies
+### Knowledge Base Query
+
+```
+User:
+What is the medical policy?
+
+Assistant:
+According to medical_policy.txt #2,
+employees receive...
+```
+
+---
+
+# 📦 Dependencies
 
 ```
 openai
 python-dotenv
 requests
-```
-
-Generate automatically:
-
-```bash
-pip freeze > requirements.txt
+numpy
 ```
 
 ---
 
-## 📚 Concepts Demonstrated
+# 📚 Concepts Demonstrated
 
 - Large Language Models (LLMs)
+- AI Agent Architecture
 - OpenAI Function Calling
 - Tool Calling
-- Environment Variables
-- REST API Integration
-- Python Modules
-- JSON Parsing
-- Multi-turn Conversations
+- Chained Tool Execution
+- Streaming Responses
+- Prompt Engineering
+- Embeddings
+- Vector Search
+- Cosine Similarity
+- Retrieval Augmented Generation (RAG)
+- Knowledge Base Retrieval
+- API Integration
+- JSON Handling
+- Modular Python Architecture
 
 ---
 
-## 🚧 Future Improvements
+# 🚧 Future Improvements
 
-- Conversation Memory
-- Multiple Tool Support
-- Calculator Tool
-- File Reader Tool
-- Web Search
-- RAG Integration
-- Voice Assistant
-- GUI with Streamlit
-- FastAPI Backend
-- Docker Deployment
+- Persistent conversation memory
+- ChromaDB vector database
+- MCP tool integration
+- LangGraph agent workflow
+- Multi-agent systems
+- Web search integration
+- File analysis agent
+- Code execution tools
+- FastAPI backend
+- Docker deployment
+- Cloud deployment
 
 ---
 
-## 👨‍💻 Author
+# 👨‍💻 Author
 
 **Anant Agarwal**
 
-- GitHub: https://github.com/AnantAgarwal2006
+GitHub:
+https://github.com/AnantAgarwal2006
 
 ---
 

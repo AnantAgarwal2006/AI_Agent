@@ -405,23 +405,6 @@ numpy
 - Modular Python Architecture
 
 ---
-
-# 🚧 Future Improvements
-
-- Persistent conversation memory
-- ChromaDB vector database
-- MCP tool integration
-- LangGraph agent workflow
-- Multi-agent systems
-- Web search integration
-- File analysis agent
-- Code execution tools
-- FastAPI backend
-- Docker deployment
-- Cloud deployment
-
----
-
 # 👨‍💻 Author
 
 **Anant Agarwal**

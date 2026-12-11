@@ -1,25 +1,36 @@
+# standard library imports
+import os
 from types import SimpleNamespace
-from Utilities.utilities import log
+
+# Third-party imports
 from openai import OpenAI
 from dotenv import load_dotenv
-import os
-from tools import TOOLS, run_tool
 
-load_dotenv()  # by default looks for .env file
+# Local modules
+from tools import TOOLS, run_tool
+from Utilities.utilities import log
+from memory import list_chats, load_chat, save_chat
+
+
+
+load_dotenv() #by default looks for .env file
 
 client = OpenAI(
     base_url=os.getenv("BASE_URL"),
     api_key=os.getenv("API_KEY")
 )
 
-messages = []
-
-# safety limit: the max number of model rounds for one user question
+# Safety limit: the max number of model rounds for ONE user question
 MAX_STEPS = 5
 
-messages.append({
+# Repeated strings kept in one place (avoids duplicate-literal warnings)
+ROLE_ASSISTANT = "assistant"
+KEY_CONTENT = "content"
+KEY_MESSAGES = "messages"
+
+SYSTEM_MESSAGE = {
     "role": "system",
-    "content": (
+    KEY_CONTENT: (
         "You are a helpful, humble assistant for Zorvex Technologies employees. "
         "Answer general questions (programming, science, advice) from your own knowledge. "
         "Use get_current_time, get_city_weather and get_user_city only for the current time, the weather, or the user's city. "
@@ -30,16 +41,19 @@ messages.append({
         "If the returned text does not contain the answer, say exactly: I could not find this in the knowledge base. "
         "Keep answers under 100 words."
     ),
-})
+}
+
+messages = [SYSTEM_MESSAGE]
+chat_file_path = None   # None means a new chat that is not saved yet
 
 
 def handle_content(delta, state):
-    # print and collect the text part of the streamed chunk
+    #1. Content Streaming : Do we have message (content) from the LLM
     if not delta.content:
         return
 
     if not state["label_printed"]:
-        print("Assistant: ", end="", flush=True)
+        print("🤖 Assistant: ", end="", flush=True)
         state["label_printed"] = True
 
     print(delta.content, end="", flush=True)
@@ -47,38 +61,32 @@ def handle_content(delta, state):
 
 
 def handle_tool_calls(delta, calls):
-    # collect the tool call pieces that arrive across multiple chunks
+    #2. Tool Calls
     for tc in (delta.tool_calls or []):
         obj = calls.setdefault(
             tc.index,
-            SimpleNamespace(
-                id=None,
-                function=SimpleNamespace(name="", arguments=""),
-            ),
+            SimpleNamespace(id=None, function=SimpleNamespace(name="", arguments="")),
         )
-
         if tc.id:
             obj.id = tc.id
-
         if tc.function and tc.function.name:
-            obj.function.name = tc.function.name
-
+            obj.function.name += tc.function.name
         if tc.function and tc.function.arguments:
             obj.function.arguments += tc.function.arguments
 
 
 def stream_chat(history):
     stream = client.chat.completions.create(
-        model=os.getenv("MODEL"),
-        messages=history,
-        tools=TOOLS,
-        stream=True,
-    )
+            model=os.getenv("MODEL"),
+            messages=history,
+            tools=TOOLS,
+            stream=True,
+        )
 
     state = {"full_response": "", "label_printed": False}
     calls = {}
 
-    # streaming started
+    #Streaming started
     try:
         for chunk in stream:
             if not chunk.choices:
@@ -89,21 +97,26 @@ def stream_chat(history):
             handle_tool_calls(delta, calls)
 
     except KeyboardInterrupt:
-        print("\nStopped by you")
+        print("\n {Stopped By You}")
         calls = {}
 
     if state["label_printed"]:
-        print()  # move to the next line after the assistant response
+        print()  # Move to the next line after the assistant's response
 
-    calls_list = [calls[key] for key in sorted(calls)]
+    calls_list = []
+    for key in sorted(calls):
+        calls_list.append(calls[key])
 
     return state["full_response"], calls_list
 
 
-def build_tool_call_payload(tool_calls):
-    # it converts our collected tool calls into the dict format that the API expects inside an assistant message
-    payload = []
+def build_tool_calls_payload(tool_calls):
+    """
+    Converts our collected tool calls into the dict format
+    that the API expects inside an assistant message.
+    """
 
+    payload = []
     for tool_call in tool_calls:
         tool_call_dict = {
             "id": tool_call.id,
@@ -113,67 +126,138 @@ def build_tool_call_payload(tool_calls):
                 "arguments": tool_call.function.arguments,
             },
         }
-
         payload.append(tool_call_dict)
 
     return payload
 
 
+# Print the saved chats as a numbered list
+def show_chats(chats):
+    chat_number = 1
+    for chat in chats:
+        title = chat["title"]
+        count = chat["count"]
+        updated = chat["updated"]
+
+        print(f"{chat_number}. {title} - {count} messages (Last updated: {updated})")
+        chat_number += 1
+
+# Before starting the chat, offer the user to resume the last message
+existing_chats = list_chats()
+
+if existing_chats:
+    last_chat = existing_chats[0]
+    answer = input(f"Continue your last chat \"{last_chat['title']}\"? (y/n): ")
+
+    if answer.strip().lower() == "y":
+        data = load_chat(last_chat["path"])
+        if data is not None:
+            messages = [SYSTEM_MESSAGE] + data[KEY_MESSAGES]
+            chat_file_path = last_chat["path"]
+            print(f"Resumed: {last_chat['title']} ({len(data[KEY_MESSAGES])} messages)")
+
+
+# Chat loop starts from here
 while True:
+
     try:
-        user_input = input("\nUser:")
+        user_input = input("\n👦 ANANT: ")
     except (KeyboardInterrupt, EOFError):
         print("\nBye!")
         break
 
-    if user_input.lower() in ["exit", "quit", "bye", "goodbye"]:
+    if user_input.strip().lower() in ["exit", "quit", "bye", "goodbye"]:
         break
+
+    # Now, user can also give commands like /new , /chats, /resume, /NEW, /CHATS, /RESUME
+
+    command = user_input.strip().lower()
+
+    if command == "/new":
+        messages = [SYSTEM_MESSAGE]
+        chat_file_path = None
+        print("Started a new chat. The old one is still saved.")
+        continue
+
+    if command == "/chats":
+        chats = list_chats()
+        if chats:
+            show_chats(chats)
+        else:
+            print("No saved chats yet.")
+        continue
+
+    if command == "/resume":
+        chats = list_chats()
+        if not chats:
+            print("No chats to resume.")
+            continue
+
+        show_chats(chats)
+        choice = input("Enter the Chat number to resume (Press Enter to cancel): ")
+        choice = choice.strip()
+
+        if not choice:
+            continue
+
+        if not choice.isdigit() or not (1 <= int(choice) <= len(chats)):
+            print("Cancelled. Invalid Choice.")
+            continue
+
+        picked_chat = chats[int(choice) - 1]
+        data = load_chat(picked_chat["path"])
+        if data is None:
+            print("That chat could not be loaded.")
+            continue
+
+        messages = [SYSTEM_MESSAGE] + data[KEY_MESSAGES]
+        chat_file_path = picked_chat["path"]
+        print(f"Resumed: {picked_chat['title']} ({len(data[KEY_MESSAGES])} messages)")
+        continue
 
     messages.append(
         {
             "role": "user",
-            "content": user_input
+            KEY_CONTENT: user_input
         }
     )
 
-    # chained tool calling
+    # Chained Tool Calling
     for step in range(MAX_STEPS):
         full_response, tool_calls = stream_chat(messages)
 
         if not tool_calls:
-            # final answer: save it in history so the model remembers it
-            messages.append({
-                "role": "assistant",
-                "content": full_response
-            })
             break
 
-        log(f"Step {step + 1}: model requested {len(tool_calls)}")
+        log(f"Step {step + 1}: model requested {len(tool_calls)} tool calls")
 
         messages.append({
-            "role": "assistant",
-            "content": full_response,
-            "tool_calls": build_tool_call_payload(tool_calls)
+            "role": ROLE_ASSISTANT,
+            KEY_CONTENT: full_response,
+            "tool_calls": build_tool_calls_payload(tool_calls)
         })
 
         for tool_call in tool_calls:
             result = run_tool(tool_call)
-
             messages.append({
                 "role": "tool",
-                "tool_call_id": tool_call.id,
-                "content": str(result),
+                "tool_call_id" : tool_call.id,
+                KEY_CONTENT : str(result),
             })
 
     else:
-        # in python else after a for loop runs only if the loop finishes normally,
-        # means it was not ended by a break
-        # we ran out of steps and the model cannot give the final answer
-        fallback = "sorry, I could not finish this within the step limit"
-
+        # Ran out of steps: The model never gave the final answer
+        fallback = "Sorry, I could not finish this within the step limit."
         messages.append({
-            "role": "assistant",
-            "content": fallback
+            "role": ROLE_ASSISTANT,
+            KEY_CONTENT: fallback
         })
+        print("🤖 Assistant: " + fallback)
+        chat_file_path = save_chat(chat_file_path, messages[1:])
+        continue
 
-        print("Assistant: " + fallback)
+    messages.append({
+            "role": ROLE_ASSISTANT,
+            KEY_CONTENT: full_response
+    })
+    chat_file_path = save_chat(chat_file_path, messages[1:])

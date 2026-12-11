@@ -6,9 +6,13 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# timeout + max_retries: if the embedding server hangs, we get a clear error
+# in 30 seconds instead of the program freezing for 10 minutes (the default).
 client = OpenAI(
     base_url=os.getenv("BASE_URL"),
-    api_key=os.getenv("API_KEY")
+    api_key=os.getenv("API_KEY"),
+    timeout=30.0,
+    max_retries=2,
 )
 
 EMBED_MODEL = os.getenv("EMBED_MODEL")
@@ -18,6 +22,9 @@ VECTOR_STORE_FILE = os.getenv("VECTOR_STORE_FILE")
 
 # Get embedding of text
 def get_embedding(text):
+    if not EMBED_MODEL:
+        raise ValueError("EMBED_MODEL is not set in the .env file")
+
     response = client.embeddings.create(
         model=EMBED_MODEL,
         input=text
@@ -61,11 +68,15 @@ def load_documents(folder=KB_FOLDER):
     return documents
 
 
-# Add embeddings to chunks
+# Add embeddings to chunks (prints progress so you can see it is working)
 def add_embeddings(chunks):
-    for chunk in chunks:
-        chunk["vector"] = get_embedding(chunk["text"])
+    total = len(chunks)
 
+    for number, chunk in enumerate(chunks, start=1):
+        chunk["vector"] = get_embedding(chunk["text"])
+        print(f"Embedding chunks: {number}/{total}", end="\r", flush=True)
+
+    print()
     return chunks
 
 
@@ -103,9 +114,15 @@ def create_chunks():
     return chunks
 
 
+# Write to a temporary file first, then replace the real file in one step,
+# so a Ctrl+C in the middle can never leave a half-written vector store.
 def save_vector_store(chunks):
-    with open(VECTOR_STORE_FILE, "w", encoding="utf-8") as f:
+    tmp_path = VECTOR_STORE_FILE + ".tmp"
+
+    with open(tmp_path, "w", encoding="utf-8") as f:
         json.dump(chunks, f, indent=4)
+
+    os.replace(tmp_path, VECTOR_STORE_FILE)
 
 
 def load_vector_store():
@@ -136,7 +153,19 @@ def load_chunks():
     return chunks
 
 
-chunks = load_chunks()
+# Chunks are loaded on the first search, NOT when this file is imported.
+# Before: importing rag.py (via tools.py) made network calls at startup,
+# so the whole assistant froze before it could even ask anything.
+_chunks = None
+
+
+def get_chunks():
+    global _chunks
+
+    if _chunks is None:
+        _chunks = load_chunks()
+
+    return _chunks
 
 
 def search(query, top_k=3):
@@ -144,7 +173,7 @@ def search(query, top_k=3):
 
     results = []
 
-    for chunk in chunks:
+    for chunk in get_chunks():
         score = cosine_similarity(
             query_vector,
             chunk["vector"]

@@ -1,16 +1,18 @@
 # 🤖 AI Agent with Tool Calling & RAG
 
-An AI-powered command-line assistant built with **Python** and **OpenAI-compatible APIs**.
+An AI-powered command-line assistant built using **Python**, **OpenAI-compatible APIs**, and **Retrieval Augmented Generation (RAG)**.
 
-The agent can understand user queries, decide when external tools are required, execute functions, search a custom knowledge base using **Retrieval Augmented Generation (RAG)**, and generate context-aware responses.
+The assistant can understand user queries, decide when external tools are required, execute functions, retrieve information from a custom knowledge base, and generate context-aware responses.
 
-This project demonstrates the core components of modern AI Agents:
+The project demonstrates core AI agent concepts including:
+
 - LLM integration
-- Function Calling
-- Chained Tool Execution
-- Streaming Responses
-- Embedding-based Retrieval
-- Knowledge Base Search
+- Function calling
+- Chained tool execution
+- Streaming responses
+- Embedding-based retrieval
+- Knowledge base search
+- Conversation memory
 
 ---
 
@@ -22,25 +24,20 @@ This project demonstrates the core components of modern AI Agents:
 - Multi-turn conversation support
 - Custom system instructions
 - Context-aware responses
+- Streaming token generation
 
 ---
 
-## 🔧 Tool Calling
+# 🔧 Tool Calling
 
-The AI agent can automatically decide when to use external tools.
+The assistant can automatically decide when external tools are required.
 
 Implemented tools:
 
-- ⏰ Get current date and time
-- 🌤️ Fetch live weather information
-- 📍 Get user city
-- 📚 Search knowledge base
-
----
-
-## 🔄 Chained Tool Calling
-
-The agent supports multi-step tool execution.
+- ⏰ Current time retrieval
+- 🌤️ Weather information retrieval
+- 📍 User city retrieval
+- 📚 Knowledge base search using RAG
 
 Workflow:
 
@@ -48,75 +45,144 @@ Workflow:
 User Query
      |
      ▼
-LLM decides tool usage
+LLM decides whether tool is required
      |
      ▼
-Execute Tool
+Function execution
      |
      ▼
-Return Tool Result
+Tool result returned to LLM
      |
      ▼
-Generate Final Response
+Final response generation
 ```
-
-Features:
-
-- Multiple tool calls
-- Tool result handling
-- Step limit safety mechanism
 
 ---
 
-## ⚡ Streaming Responses
+# 🔄 Chained Tool Execution
 
-The assistant provides ChatGPT-like streaming responses.
+The agent supports multi-step reasoning with tools.
+
+Example flow:
+
+```
+User Question
+
+      |
+      ▼
+
+LLM requests tool
+
+      |
+      ▼
+
+Python executes function
+
+      |
+      ▼
+
+Tool result returned
+
+      |
+      ▼
+
+LLM generates final answer
+```
+
+Implemented features:
+
+- Multiple tool calls in one query
+- Tool result handling
+- Maximum step safety limit
+- Dynamic tool execution
+
+---
+
+# ⚡ Streaming Responses
+
+The assistant provides real-time responses similar to ChatGPT.
 
 Features:
 
-- Token-by-token response generation
-- Real-time output display
+- Token-by-token response streaming
+- Real-time terminal output
+- Tool call streaming support
 - Keyboard interruption handling
 
 ---
 
 # 📚 Retrieval Augmented Generation (RAG)
 
-The agent can answer questions using information from a custom knowledge base.
+The assistant can answer company/document-related questions using a custom knowledge base.
 
-Implemented RAG pipeline:
+RAG Pipeline:
 
 ```
-Documents
-     |
-     ▼
+Knowledge Documents
+        |
+        ▼
 Document Chunking
-     |
-     ▼
+        |
+        ▼
 Embedding Generation
-     |
-     ▼
+        |
+        ▼
 Vector Storage
-     |
-     ▼
+        |
+        ▼
 Similarity Search
-     |
-     ▼
+        |
+        ▼
 Relevant Context Retrieval
-     |
-     ▼
+        |
+        ▼
 LLM Response
 ```
 
-### RAG Features
+---
 
-- Load text documents
-- Split documents into chunks
-- Generate embeddings
-- Store vectors locally
-- Search using cosine similarity
-- Retrieve relevant information
-- Generate answers based on retrieved context
+## RAG Implementation
+
+The project implements:
+
+- Text document loading
+- Document chunking
+- Embedding generation
+- Local vector storage
+- Vector similarity search
+- Cosine similarity ranking
+- Context injection into LLM prompts
+
+Knowledge base examples:
+
+- HR policies
+- Leave policies
+- Benefits information
+- Company processes
+- Internal documents
+
+---
+
+# 💾 Conversation Memory
+
+The assistant supports persistent conversations.
+
+Features:
+
+- Save conversations locally
+- Resume previous chats
+- Start new conversations
+- View saved chat history
+
+Available commands:
+
+```
+/new       → Start a new conversation
+
+/chats     → View saved conversations
+
+/resume    → Continue previous conversation
+```
 
 ---
 
@@ -130,7 +196,7 @@ LLM Response
 - python-dotenv
 - Embeddings
 - Cosine Similarity
-- wttr.in Weather API
+- JSON-based storage
 
 ---
 
@@ -143,7 +209,9 @@ AI_Agent/
 │
 ├── tools.py                   # Tool definitions and execution
 │
-├── rag.py                     # RAG pipeline and retrieval
+├── rag.py                     # Retrieval Augmented Generation pipeline
+│
+├── memory.py                  # Conversation storage and retrieval
 │
 ├── Knowledge_Base/            # Knowledge base documents
 │
@@ -161,9 +229,9 @@ AI_Agent/
 
 # ⚙️ How It Works
 
-### 1. User Input
+## 1. User Input
 
-The user enters a question.
+The user enters a query in the terminal.
 
 Example:
 
@@ -174,61 +242,76 @@ What is the leave policy?
 
 ---
 
-### 2. LLM Decision
+## 2. LLM Decision Making
 
-The model decides whether to:
+The LLM analyzes the query and decides whether to:
 
-- Answer directly
+- Answer directly from its knowledge
 - Call an external tool
 - Search the knowledge base
 
 ---
 
-### 3. Tool Execution
+## 3. Tool Execution
 
-If a tool is required:
+When a tool is required:
 
 ```
 LLM
  |
-Tool Call
+Function Call
  |
-Python Function
+Python Tool Execution
  |
 Tool Result
  |
 LLM
  |
-Final Answer
+Final Response
 ```
 
 ---
 
-### 4. Knowledge Retrieval
+## 4. RAG Retrieval
 
-For document-related queries:
+For knowledge-base questions:
 
 ```
-Question
+User Query
+
     |
-Embedding Generation
+    ▼
+
+Generate Query Embedding
+
     |
-Vector Similarity Search
+    ▼
+
+Compare with Stored Vectors
+
     |
-Relevant Chunks
+    ▼
+
+Retrieve Relevant Chunks
+
     |
-LLM Context
+    ▼
+
+Provide Context to LLM
+
     |
-Final Response
+    ▼
+
+Generate Final Answer
 ```
 
 ---
 
 # 🔧 Available Tools
 
-## 🕒 Current Time
+## ⏰ Current Time
 
-Returns the current system date and time.
+Returns current date and time information.
 
 Example:
 
@@ -241,44 +324,42 @@ What time is it?
 
 ## 🌤️ Weather
 
-Fetches live weather information using the wttr.in API.
+Retrieves weather information using an external weather API.
 
 Example:
 
 ```
 User:
-What is the weather in Jaipur?
+Weather in Jaipur?
 ```
 
 ---
 
 ## 📍 User City
 
-Returns the default user city when required.
+Provides the configured user city when required by the assistant.
 
 ---
 
 ## 📚 Knowledge Base Search
 
-Searches company documents using embedding similarity.
+Searches documents using embedding similarity.
 
 Used for:
 
-- HR policies
-- Leave policies
-- Medical benefits
-- Hiring information
-- Travel expenses
-- Company documents
+- Company policies
+- HR information
+- Benefits
+- Internal documentation
 
 Example:
 
 ```
 User:
-What is the leave policy?
+Explain the leave policy.
 ```
 
-The agent retrieves relevant document chunks and answers using the retrieved information.
+The system retrieves relevant document chunks and generates an answer using the retrieved context.
 
 ---
 
@@ -334,13 +415,16 @@ API_KEY=your_api_key
 MODEL=your_model_name
 
 EMBED_MODEL=your_embedding_model
-KB_FOLDER=path_to_knowledge_base
+
+KB_FOLDER=knowledge_base
 VECTOR_STORE_FILE=vector_store.json
 ```
 
 ---
 
-# ▶️ Run the Project
+# ▶️ Running the Project
+
+Start the assistant:
 
 ```bash
 python simple_ai_assistant.py
@@ -350,26 +434,26 @@ python simple_ai_assistant.py
 
 # 💬 Example Conversation
 
-### Weather Query
+## Normal Query
 
 ```
 User:
-What's the weather in Delhi?
+Explain Python decorators in simple words.
 
 Assistant:
-Delhi: 🌤️ +29°C
+A decorator is a function that modifies another function's behavior...
 ```
 
 ---
 
-### Knowledge Base Query
+## Knowledge Base Query
 
 ```
 User:
-What is the medical policy?
+What is the leave policy?
 
 Assistant:
-According to medical_policy.txt #2,
+According to leave_policy.txt #3,
 employees receive...
 ```
 
@@ -400,18 +484,17 @@ numpy
 - Cosine Similarity
 - Retrieval Augmented Generation (RAG)
 - Knowledge Base Retrieval
+- Conversation Memory
 - API Integration
-- JSON Handling
-- Modular Python Architecture
+- JSON Data Handling
+- Modular Python Design
 
 ---
+
 # 👨‍💻 Author
 
 **Anant Agarwal**
 
 GitHub:
+
 https://github.com/AnantAgarwal2006
-
----
-
-⭐ If you found this project useful, consider giving it a star!
